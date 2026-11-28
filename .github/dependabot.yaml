@@ -1,0 +1,28 @@
+version: 2
+updates:
+  # Flutter/Dart packages (wallet/pubspec.yaml)
+  - package-ecosystem: "pub"
+    directory: "/wallet"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+    groups:
+      flutter-packages:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+    commit-message:
+      prefix: "deps"
+
+  # Versions of actions used in your workflows (checkout, setup-java, etc.)
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "ci"
