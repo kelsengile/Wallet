@@ -53,7 +53,7 @@ jobs:
           zip -r app-unsigned.ipa Payload
 
       - name: Upload IPA
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: wallet-ios-unsigned
           # upload-artifact ignores working-directory, so the path includes wallet/
