@@ -649,7 +649,7 @@ class AppConstants {
     'Big',
     'Biggest',
   ];
-  static const List<double> textScales = [0.8, 0.9, 1.0, 1.15, 1.3];
+  static const List<double> textScales = [0.5, 0.6, 0.7, 0.9, 1.0];
   static const int defaultTextSizeIndex = 2;
 
   static const double fontSliderWidth = 150;
