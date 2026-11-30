@@ -352,7 +352,7 @@ class AppConstants {
 
   // ---------- App ----------
   static const String appName = 'Wallet';
-  static const String appVersion = '1.0.0'; // keep in sync with pubspec.yaml
+  static const String appVersion = '1.1.0'; // keep in sync with pubspec.yaml
   static const String databaseName = 'Wallet.db';
   static const int databaseVersion = 1;
   static const String logoAsset = 'assets/images/wallet_logo.png';
