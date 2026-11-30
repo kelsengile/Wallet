@@ -81,14 +81,17 @@ class WalletApp extends StatelessWidget {
           // Wraps the Navigator, so every page, drawer and dialog is scaled.
           builder: (context, child) {
             final mq = MediaQuery.of(context);
+            final systemScale =
+                mq.textScaler.scale(AppConstants.baseFontSize) /
+                AppConstants.baseFontSize;
             return TooltipVisibility(
               visible: false,
               child: MediaQuery(
                 data: mq.copyWith(
-                  // Only the app's own font size setting is used.
-                  // The phone's font size / bold text settings are ignored.
-                  textScaler: TextScaler.linear(settings.textScale),
-                  boldText: settings.boldText,
+                  textScaler: TextScaler.linear(
+                    systemScale * settings.textScale,
+                  ),
+                  boldText: settings.boldText || mq.boldText,
                 ),
                 child: AppLockGate(child: child!),
               ),
