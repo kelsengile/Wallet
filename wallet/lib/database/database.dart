@@ -3,7 +3,6 @@ import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/foundation.dart' show kDebugMode;
 
 import '../core/constants.dart';
 import '../core/failures.dart';
@@ -347,22 +346,20 @@ children: [
                   ],
                 ),
                 const SizedBox(height: AppConstants.spaceSm),
-                if (kDebugMode) ...[
-                  const _SectionHeader('Developer'),
-                  _SettingGroup(
-                    children: [
-                      ListTile(
-                        leading: const Icon(Icons.science_outlined),
-                        title: const Text('Generate test data'),
-                        subtitle: const Text(
-                          '27 accounts, 2,700 transactions, 30 reminders',
-                        ),
-                        onTap: _generateTestData,
+                const _SectionHeader('Developer'),
+                _SettingGroup(
+                  children: [
+                    ListTile(
+                      leading: const Icon(Icons.science_outlined),
+                      title: const Text('Generate test data'),
+                      subtitle: const Text(
+                        '27 accounts, 2,700 transactions, 30 reminders',
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: AppConstants.spaceSm),
-                ],
+                      onTap: _generateTestData,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppConstants.spaceSm),
                 const _SectionHeader('Danger Zone'),
                 _SettingGroup(
                   children: [
