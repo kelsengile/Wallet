@@ -1808,6 +1808,180 @@ class DatabaseHelper {
     });
   }
 
+  // ---------- Test data (debug only) ----------
+
+  /// Adds fake accounts, transactions and reminders for testing.
+  /// Adds to the current data (nothing is deleted).
+  /// Returns the number of transactions created.
+  Future<int> generateTestData({
+    int accountsPerType = 3,
+    int transactionsPerAccount = 100,
+    int reminderCount = 30,
+    int seed = 42,
+  }) {
+    return _guard(() async {
+      final rnd = math.Random(seed);
+      T pick<T>(List<T> list) => list[rnd.nextInt(list.length)];
+      double between(double a, double b) => a + rnd.nextDouble() * (b - a);
+      int centavos(double pesos) => (pesos * 100).round();
+
+      const names = <String, List<String>>{
+        'Cash': ['Wallet', 'Coin Purse', 'Emergency Cash'],
+        'Bank': ['BDO Savings', 'BPI Checking', 'Metrobank Savings'],
+        'Digital Bank': ['GoTyme', 'Maya Savings', 'CIMB Bank'],
+        'Credit': ['BDO Credit Card', 'Metrobank Card', 'RCBC Card'],
+        'E-Wallet': ['GCash', 'Maya Wallet', 'ShopeePay'],
+        'Investment': ['COL Financial', 'Pag-IBIG MP2', 'UITF Fund'],
+        'Assets': ['Motorcycle', 'Condo Unit', 'Laptop'],
+        'Debt': ['Loan to Friend', 'Car Loan', 'Home Loan'],
+        'Business': ['Sari-sari Store', 'Online Shop', 'Freelance Biz'],
+      };
+      const expenseTitles = [
+        'Groceries', 'Jeepney fare', 'Grab ride', 'Lunch', 'Dinner', 'Coffee',
+        'Mobile load', 'Electric bill', 'Water bill', 'Internet bill',
+        'Netflix', 'Movie night', 'Pharmacy', 'Tuition', 'New shoes',
+        'Online order', 'Gas', 'Gym', 'Haircut', 'Snacks',
+      ];
+      const incomeTitles = [
+        'Salary', 'Bonus', 'Freelance payment', 'Allowance', 'Refund', 'Gift',
+        'Commission', 'Sale', 'Dividend', 'Interest',
+      ];
+      const transferTitles = [
+        'Top up', 'Savings transfer', 'Move funds', 'Cash in', 'Bill funds',
+      ];
+      const notes = [
+        'Test data', 'Paid in full', 'Monthly', 'With receipt', 'Shared bill',
+      ];
+
+      final db = await database;
+
+      Future<List<int>> ids(String sql, [List<Object?>? args]) async => [
+        for (final r in await db.rawQuery(sql, args)) (r['id'] as num).toInt(),
+      ];
+
+      final types = await db.query(
+        'account_types',
+        columns: ['id', 'name'],
+        orderBy: 'id',
+      );
+      final accountCats = await ids('SELECT id FROM account_categories');
+      final incomeCats = await ids(
+        "SELECT id FROM categories WHERE kind = 'income'",
+      );
+      final expenseCats = await ids(
+        "SELECT id FROM categories WHERE kind = 'expense'",
+      );
+      final transferCats = await ids(
+        "SELECT id FROM categories WHERE kind = 'transfer' LIMIT 1",
+      );
+      if (types.isEmpty ||
+          accountCats.isEmpty ||
+          incomeCats.isEmpty ||
+          expenseCats.isEmpty ||
+          transferCats.isEmpty) {
+        throw const ValidationFailure('Default data is missing.');
+      }
+
+      final now = DateTime.now();
+      String randomDate() => now
+          .subtract(Duration(minutes: rnd.nextInt(365 * 24 * 60)))
+          .toIso8601String();
+
+      var created = 0;
+      await db.transaction((txn) async {
+        // 1. Accounts
+        final accountIds = <int>[];
+        for (final type in types) {
+          final typeId = (type['id'] as num).toInt();
+          final typeName = type['name'] as String;
+          final pool = names[typeName] ?? const <String>[];
+          for (var i = 0; i < accountsPerType; i++) {
+            final name = i < pool.length ? pool[i] : '$typeName ${i + 1}';
+            accountIds.add(
+              await txn.insert('accounts', {
+                'name': name,
+                'type_id': typeId,
+                'category_id': pick(accountCats),
+                'initial_balance': centavos(between(5000, 100000)),
+                'note_title': i == 0 ? 'Test account' : null,
+                'note_body': i == 0 ? 'Generated test data' : null,
+              }),
+            );
+          }
+        }
+
+        // 2. Transactions
+        final batch = txn.batch();
+        for (final accountId in accountIds) {
+          for (var i = 0; i < transactionsPerAccount; i++) {
+            final roll = rnd.nextInt(100);
+            final String type = roll < 60
+                ? 'expense'
+                : roll < 90
+                ? 'income'
+                : 'transfer';
+
+            int? toAccount;
+            int? categoryId;
+            String title;
+            double pesos;
+            if (type == 'expense') {
+              categoryId = pick(expenseCats);
+              title = pick(expenseTitles);
+              pesos = between(20, 3000);
+            } else if (type == 'income') {
+              categoryId = pick(incomeCats);
+              title = pick(incomeTitles);
+              pesos = between(500, 15000);
+            } else {
+              categoryId = transferCats.first;
+              title = pick(transferTitles);
+              pesos = between(100, 5000);
+              do {
+                toAccount = pick(accountIds);
+              } while (toAccount == accountId);
+            }
+
+            batch.insert('transactions', {
+              'type': type,
+              'amount': centavos(pesos),
+              'account_id': accountId,
+              'to_account_id': toAccount,
+              'category_id': categoryId,
+              'title': title,
+              'note': rnd.nextInt(4) == 0 ? pick(notes) : null,
+              'date': randomDate(),
+            });
+            created++;
+          }
+        }
+
+        // 3. Reminders (due from 10 days ago to 60 days ahead)
+        const repeats = ['none', 'daily', 'weekly', 'monthly', 'yearly'];
+        for (var i = 0; i < reminderCount; i++) {
+          final expense = rnd.nextInt(100) < 70;
+          batch.insert('reminders', {
+            'type': expense ? 'expense' : 'income',
+            'title': pick(expense ? expenseTitles : incomeTitles),
+            'amount': centavos(between(100, 8000)),
+            'category_id': pick(expense ? expenseCats : incomeCats),
+            'account_id': pick(accountIds),
+            'due_date': now
+                .add(Duration(days: rnd.nextInt(70) - 10))
+                .toIso8601String(),
+            'repeat_rule': pick(repeats),
+            'note': rnd.nextInt(3) == 0 ? pick(notes) : null,
+          });
+        }
+
+        await batch.commit(noResult: true);
+      });
+
+      notifyChanged();
+      return created;
+    });
+  }
+
   // ---------- Export / Import ----------
 
   /// Columns saved to / read from a backup file, in the order the tables
