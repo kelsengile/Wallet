@@ -135,37 +135,6 @@ class _DatabaseScreenState extends State<DatabaseScreen> {
     });
   }
 
-  Future<void> _generateTestData() async {
-    final ok = await showConfirmDialog(
-      context,
-      icon: Icons.science_outlined,
-      title: 'Generate test data',
-      message: 'Adds fake data to what you already have.',
-      points: const [
-        ConfirmPoint(
-          Icons.account_balance_wallet_outlined,
-          '3 accounts for each account type (27 total)',
-        ),
-        ConfirmPoint(
-          Icons.receipt_long_outlined,
-          '100 transactions per account (2,700 total)',
-        ),
-        ConfirmPoint(
-          Icons.notifications_outlined,
-          '30 reminders',
-        ),
-      ],
-      confirmLabel: 'Generate',
-      confirmIcon: Icons.science_outlined,
-    );
-    if (!ok) return;
-
-    await _run(() async {
-      final count = await _db.generateTestData();
-      _say('Added $count test transactions.');
-    });
-  }
-
   Future<void> _reset() async {
     DatabaseStats stats;
     try {
@@ -342,20 +311,6 @@ children: [
                       title: const Text('Import data'),
                       subtitle: const Text('Replace your data with a file'),
                       onTap: _import,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppConstants.spaceSm),
-                const _SectionHeader('Developer'),
-                _SettingGroup(
-                  children: [
-                    ListTile(
-                      leading: const Icon(Icons.science_outlined),
-                      title: const Text('Generate test data'),
-                      subtitle: const Text(
-                        '27 accounts, 2,700 transactions, 30 reminders',
-                      ),
-                      onTap: _generateTestData,
                     ),
                   ],
                 ),
