@@ -54,4 +54,4 @@ Wallet is a minimalist personal finance application designed to bring your money
 
 ---
 
-*Last Updated: November 2026*
+*Last Updated: December 2026*
