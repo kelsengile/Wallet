@@ -43,7 +43,7 @@ Wallet is a minimalist personal finance application designed to bring your money
 **Download:** [Wallet-1.1.0](https://github.com/kelsengile/Wallet/releases/tag/v1.1.0)
 
 **Features**
-- Accounts — Keep cash, bank, e-wallet, credit, investment, and other accounts in one place, with flippable cards and a list view.
+- Accounts — Cash, Bank, E-wallet, Credit, Investment, and other accounts in one place, with flippable cards and a list view.
 - Transactions — Record income, expenses, and transfers with categories, notes, and pictures.
 - Reminders — Set one-time or repeating bills and income, and mark them done to turn them into real transactions.
 - Budgets — Set a budget on any expense category and see what is left.
