@@ -2767,14 +2767,28 @@ class _AccountListTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final accent = AppTheme.accentOf(context);
-    final fg = accent.foreground;
+    return ListenableBuilder(
+      listenable: _accountThemes,
+      builder: (context, _) => _build(context),
+    );
+  }
 
+  Widget _build(BuildContext context) {
+    final theme = Theme.of(context);
+    final look = _CardLook.of(context, _accountThemes.of(account.id));
+    final fg = look.fg;
     final balanceStyle = theme.textTheme.titleLarge?.copyWith(
       fontWeight: FontWeight.w700,
       color: fg,
     );
+
+    // Default corner keeps the old list look; a chosen corner style is
+    // applied, scaled down to fit the shorter row.
+    final ShapeBorder shape = look.corner == null
+        ? RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppConstants.radiusLg),
+          )
+        : _cardShape(look.corner, 0.28);
 
     return GestureDetector(
       onLongPress: () {
@@ -2783,97 +2797,104 @@ class _AccountListTile extends StatelessWidget {
       },
       child: Container(
         width: double.infinity,
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppConstants.spaceMd,
-          vertical: AppConstants.spaceSmMd,
-        ),
-        decoration: BoxDecoration(
-          color: accent.background,
-          borderRadius: BorderRadius.circular(AppConstants.radiusLg),
-        ),
-        child: Row(
+        clipBehavior: Clip.antiAlias,
+        decoration: ShapeDecoration(color: look.bg, shape: shape),
+        child: Stack(
           children: [
-            // Text first (left side)
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
+            ..._cardBackdrop(look),
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppConstants.spaceMd,
+                vertical: AppConstants.spaceSmMd,
+              ),
+              child: Row(
                 children: [
-                  Text(
-                    account.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: fg.withValues(alpha: AppConstants.mutedAlpha),
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  // Balance shrinks to fit, however long it is.
-                  SizedBox(
-                    width: double.infinity,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: hidden
-                          ? TotalBalanceCard._maskedText(
-                              context,
-                              balanceStyle,
-                              prefix: '${AppConstants.currencySymbol} ',
-                            )
-                          : Text(
-                              Utils.formatCurrency(
-                                account.balance,
-                                symbol: AppConstants.currencyPrefix,
-                              ),
-                              maxLines: 1,
-                              softWrap: false,
-                              style: balanceStyle,
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          account.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: fg.withValues(
+                              alpha: AppConstants.mutedAlpha,
                             ),
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        SizedBox(
+                          width: double.infinity,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: hidden
+                                ? TotalBalanceCard._maskedText(
+                                    context,
+                                    balanceStyle,
+                                    prefix: '${AppConstants.currencySymbol} ',
+                                  )
+                                : Text(
+                                    Utils.formatCurrency(
+                                      account.balance,
+                                      symbol: AppConstants.currencyPrefix,
+                                    ),
+                                    maxLines: 1,
+                                    softWrap: false,
+                                    style: balanceStyle,
+                                  ),
+                          ),
+                        ),
+                        const SizedBox(height: AppConstants.spaceXs),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppConstants.spaceSm,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: fg.withValues(
+                              alpha: AppConstants.tintAlpha,
+                            ),
+                            borderRadius: BorderRadius.circular(
+                              AppConstants.radiusLg,
+                            ),
+                          ),
+                          child: Text(
+                            account.category.toUpperCase(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              fontSize: 9,
+                              height: 1.2,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 1,
+                              color: fg,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: AppConstants.spaceXs),
-                  // Smaller tag (smaller than the account name)
+                  const SizedBox(width: AppConstants.spaceMd),
                   Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppConstants.spaceSm,
-                      vertical: 2,
-                    ),
+                    width: 33,
+                    height: 33,
                     decoration: BoxDecoration(
                       color: fg.withValues(alpha: AppConstants.tintAlpha),
                       borderRadius: BorderRadius.circular(
-                        AppConstants.radiusLg,
+                        AppConstants.radiusMd,
                       ),
                     ),
-                    child: Text(
-                      account.category.toUpperCase(),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        fontSize: 9,
-                        height: 1.2,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 1,
-                        color: fg,
-                      ),
+                    child: _iconWidget(
+                      account.categoryIcon,
+                      fallback: _iconForCategory(account.categoryIcon),
+                      size: 26,
+                      color: fg,
                     ),
                   ),
                 ],
-              ),
-            ),
-            const SizedBox(width: AppConstants.spaceMd),
-            // Category icon on the right side
-            Container(
-              width: 33,
-              height: 33,
-              decoration: BoxDecoration(
-                color: fg.withValues(alpha: AppConstants.tintAlpha),
-                borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-              ),
-              child: _iconWidget(
-                account.categoryIcon,
-                fallback: _iconForCategory(account.categoryIcon),
-                size: 26,
-                color: fg,
               ),
             ),
           ],
@@ -7819,6 +7840,21 @@ class _TransactionSheetState extends State<_TransactionSheet> {
       final expense = await db.getCategoryItems(CategoryGroup.expense);
       final accounts = await db.getAccountOptions();
 
+      // Latest transaction date of each account (same rule as the
+      // Finance screen: source account or receiving side of a transfer).
+      final history = await db.getHistory();
+      final lastUsed = <int, DateTime>{};
+      void touch(int? id, DateTime date) {
+        if (id == null) return;
+        final current = lastUsed[id];
+        if (current == null || date.isAfter(current)) lastUsed[id] = date;
+      }
+
+      for (final e in history) {
+        touch(e.accountId, e.date);
+        touch(e.toAccountId, e.date);
+      }
+
       // Same type order as the Finance screen.
       final saved = await db.getTypeOrder();
       final rank = <int, int>{
@@ -7828,6 +7864,25 @@ class _TransactionSheetState extends State<_TransactionSheet> {
       for (final a in accounts) {
         byType.putIfAbsent(a.typeId, () => []).add(a);
       }
+
+      // Same account order as the Finance screen: most recent first,
+      // accounts with no transactions last (by id).
+      for (final list in byType.values) {
+        list.sort((a, b) {
+          final da = lastUsed[a.id];
+          final db2 = lastUsed[b.id];
+          if (da != null && db2 != null) {
+            final c = db2.compareTo(da);
+            if (c != 0) return c;
+          } else if (da != null) {
+            return -1;
+          } else if (db2 != null) {
+            return 1;
+          }
+          return a.id.compareTo(b.id);
+        });
+      }
+
       const last = 1 << 30;
       final typeIds = byType.keys.toList()
         ..sort((a, b) {
