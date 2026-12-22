@@ -38,7 +38,9 @@ class _DatabaseScreenState extends State<DatabaseScreen> {
 
   void _reload() {
     if (!mounted) return;
-    setState(() => _stats = _db.getStats());
+    setState(() {
+      _stats = _db.getStats();
+    });
   }
 
   void _say(String message) {
@@ -135,13 +137,28 @@ class _DatabaseScreenState extends State<DatabaseScreen> {
     });
   }
 
-    Future<void> _addTestData() async {
-    final ok = await _confirm(
+  Future<void> _addTestData() async {
+    final ok = await showConfirmDialog(
+      context,
+      icon: Icons.science_outlined,
       title: 'Add test data',
-      message: 'Adds about 18 months of fake accounts, transactions and '
-          'reminders so you can preview the analytics. Your existing data '
-          'stays. Pressing it again adds more.',
+      message: 'Adds fake data so you can preview the analytics.',
+      points: const [
+        ConfirmPoint(
+          Icons.calendar_month_outlined,
+          'About 18 months of fake accounts, transactions and reminders.',
+        ),
+        ConfirmPoint(
+          Icons.shield_outlined,
+          'Your existing data stays.',
+        ),
+        ConfirmPoint(
+          Icons.repeat,
+          'Pressing it again adds more.',
+        ),
+      ],
       confirmLabel: 'Add',
+      confirmIcon: Icons.add,
     );
     if (!ok) return;
 
