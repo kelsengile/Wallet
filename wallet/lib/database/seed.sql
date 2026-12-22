@@ -99,21 +99,19 @@ WITH RECURSIVE days(n) AS (
 INSERT INTO transactions (type, amount, account_id, category_id, title, note, date)
 SELECT
   'expense',
-  (50 + (n * 137) % 2450) * 100,
-  (SELECT id FROM accounts ORDER BY id LIMIT 1 OFFSET (n % 5)),
+  (50 + (days.n * 137) % 2450) * 100,
+  (SELECT a.id FROM accounts a
+    WHERE (SELECT COUNT(*) FROM accounts x WHERE x.id < a.id) = days.n % 5),
   cat.id,
   cat.name || ' expense',
-  CASE WHEN n % 4 = 0 THEN 'Test note ' || n END,
-  strftime('%Y-%m-%dT', 'now', 'localtime', '-' || n || ' days')
-    || printf('%02d:%02d:00.000', 7 + (n * 7) % 14, (n * 13) % 60)
+  CASE WHEN days.n % 4 = 0 THEN 'Test note ' || days.n END,
+  strftime('%Y-%m-%dT', 'now', 'localtime', '-' || days.n || ' days')
+    || printf('%02d:%02d:00.000', 7 + (days.n * 7) % 14, (days.n * 13) % 60)
 FROM days
 JOIN categories cat
-  ON cat.id = (
-    SELECT id FROM categories
-    WHERE kind = 'expense'
-    ORDER BY id
-    LIMIT 1 OFFSET ((n * 7) % 13)
-  );
+  ON cat.kind = 'expense'
+  AND (SELECT COUNT(*) FROM categories x
+        WHERE x.kind = 'expense' AND x.id < cat.id) = (days.n * 7) % 13;
 
 -- ---------- A second, smaller expense stream (every 3rd day) ----------
 WITH RECURSIVE days(n) AS (
@@ -122,12 +120,13 @@ WITH RECURSIVE days(n) AS (
 INSERT INTO transactions (type, amount, account_id, category_id, title, date)
 SELECT
   'expense',
-  (20 + (n * 53) % 400) * 100,
-  (SELECT id FROM accounts ORDER BY id LIMIT 1 OFFSET (n % 5)),
+  (20 + (days.n * 53) % 400) * 100,
+  (SELECT a.id FROM accounts a
+    WHERE (SELECT COUNT(*) FROM accounts x WHERE x.id < a.id) = days.n % 5),
   (SELECT id FROM categories WHERE kind = 'expense' AND name = 'Food'),
   'Snacks and coffee',
-  strftime('%Y-%m-%dT', 'now', 'localtime', '-' || n || ' days')
-    || printf('%02d:%02d:00.000', 8 + (n % 10), (n * 29) % 60)
+  strftime('%Y-%m-%dT', 'now', 'localtime', '-' || days.n || ' days')
+    || printf('%02d:%02d:00.000', 8 + (days.n % 10), (days.n * 29) % 60)
 FROM days;
 
 -- ---------- Salary every 15 days (12 payslips) ----------
