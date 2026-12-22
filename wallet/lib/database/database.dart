@@ -38,9 +38,7 @@ class _DatabaseScreenState extends State<DatabaseScreen> {
 
   void _reload() {
     if (!mounted) return;
-    setState(() {
-      _stats = _db.getStats();
-    });
+    setState(() => _stats = _db.getStats());
   }
 
   void _say(String message) {
@@ -134,37 +132,6 @@ class _DatabaseScreenState extends State<DatabaseScreen> {
       await _db.importFromJson(text);
       await AppSettings.instance.load();
       _say('Data imported.');
-    });
-  }
-
-  Future<void> _addTestData() async {
-    final ok = await showConfirmDialog(
-      context,
-      icon: Icons.science_outlined,
-      title: 'Add test data',
-      message: 'Adds fake data so you can preview the analytics.',
-      points: const [
-        ConfirmPoint(
-          Icons.calendar_month_outlined,
-          'About 18 months of fake accounts, transactions and reminders.',
-        ),
-        ConfirmPoint(
-          Icons.shield_outlined,
-          'Your existing data stays.',
-        ),
-        ConfirmPoint(
-          Icons.repeat,
-          'Pressing it again adds more.',
-        ),
-      ],
-      confirmLabel: 'Add',
-      confirmIcon: Icons.add,
-    );
-    if (!ok) return;
-
-    await _run(() async {
-      final count = await _db.addTestData();
-      _say('Added $count test transactions.');
     });
   }
 
@@ -326,18 +293,6 @@ children: [
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute(builder: (_) => const TrashScreen()),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppConstants.spaceSm),
-                const _SectionHeader('Developer'),
-                _SettingGroup(
-                  children: [
-                    ListTile(
-                      leading: const Icon(Icons.science_outlined),
-                      title: const Text('Add test data'),
-                      subtitle: const Text('Fake data to preview analytics'),
-                      onTap: _addTestData,
                     ),
                   ],
                 ),
