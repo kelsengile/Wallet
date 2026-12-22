@@ -1808,6 +1808,410 @@ class DatabaseHelper {
     });
   }
 
+    // ---------- Test data (remove before release) ----------
+
+  /// Adds about 18 months of fake accounts, transactions and reminders so
+  /// the analytics screens have something to show. Accounts and categories
+  /// are reused if they already exist, but every press adds more
+  /// transactions. Returns how many transactions were added.
+  Future<int> addTestData() {
+    return _guard(() async {
+      final db = await database;
+      final rng = math.Random(42);
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      const monthsBack = 18;
+      final start = DateTime(today.year, today.month - monthsBack, today.day);
+      var added = 0;
+
+      double r(int min, int max) =>
+          (min + rng.nextInt(max - min + 1)).toDouble();
+
+      await db.transaction((txn) async {
+        Future<int?> find(String table, String where, List<Object?> args) async {
+          final rows = await txn.query(
+            table,
+            columns: ['id'],
+            where: where,
+            whereArgs: args,
+            limit: 1,
+          );
+          return rows.isEmpty ? null : (rows.first['id'] as num).toInt();
+        }
+
+        Future<int> need(String table, String name) async {
+          final id = await find(table, 'name = ?', [name]);
+          if (id == null) {
+            throw const ValidationFailure(
+              'Default data is missing. Use Clear all data & reset first.',
+            );
+          }
+          return id;
+        }
+
+        Future<int> category(String name, String kind) async =>
+            await find('categories', 'name = ? AND kind = ?', [name, kind]) ??
+            await txn.insert('categories', {'name': name, 'kind': kind});
+
+        Future<int> account(
+          String name,
+          String type,
+          String group,
+          double pesos,
+        ) async =>
+            await find('accounts', 'name = ? AND deleted_at IS NULL', [name]) ??
+            await txn.insert('accounts', {
+              'name': name,
+              'type_id': await need('account_types', type),
+              'category_id': await need('account_categories', group),
+              'initial_balance': _toCentavos(pesos),
+            });
+
+        // ----- Accounts -----
+        final acc = <String, int>{
+          'Cash': await account('Cash', 'Cash', 'Personal', 3000),
+          'BDO Savings': await account('BDO Savings', 'Bank', 'Savings', 45000),
+          'BPI Payroll': await account('BPI Payroll', 'Bank', 'Work', 18000),
+          'GCash': await account('GCash', 'E-Wallet', 'Spending', 2500),
+          'Maya': await account('Maya', 'E-Wallet', 'Personal', 800),
+          'GoTyme': await account('GoTyme', 'Digital Bank', 'Future', 12000),
+          'BDO Credit Card':
+              await account('BDO Credit Card', 'Credit', 'Spending', 0),
+          'Emergency Fund':
+              await account('Emergency Fund', 'Bank', 'Emergency', 75000),
+          'Stocks': await account('Stocks', 'Investment', 'Investment', 30000),
+          'Loan from Friend':
+              await account('Loan from Friend', 'Debt', 'Debt', -15000),
+          'Car Loan': await account('Car Loan', 'Debt', 'Debt', -350000),
+          'Sari-sari Store':
+              await account('Sari-sari Store', 'Business', 'Work', 6000),
+          'Condo Unit': await account('Condo Unit', 'Assets', 'Future', 2500000),
+        };
+
+        // ----- Categories -----
+        final ex = <String, int>{
+          for (final n in const [
+            'Food', 'Groceries', 'Transportation', 'Shopping',
+            'Entertainment', 'Health', 'Education', 'Pets', 'Travel',
+            'Sports', 'Gift', 'Miscellaneous', 'Bills', 'Rent',
+            'Subscriptions', 'Debt',
+          ])
+            n: await category(n, 'expense'),
+        };
+        final inc = <String, int>{
+          for (final n in const [
+            'Salary', 'Bonus', 'Freelance', 'Business', 'Gift', 'Refund',
+            'Dividends', 'Interest',
+          ])
+            n: await category(n, 'income'),
+        };
+        final transferCat =
+            await find('categories', "kind = 'transfer'", <Object?>[]);
+
+        final batch = txn.batch();
+
+        void add(
+          String type,
+          double pesos,
+          int account, {
+          int? to,
+          int? cat,
+          required String title,
+          String? note,
+          required DateTime date,
+          DateTime? deleted,
+        }) {
+          if (date.isAfter(now) || date.isBefore(start)) return;
+          added++;
+          batch.insert('transactions', {
+            'type': type,
+            'amount': _toCentavos(pesos),
+            'account_id': account,
+            'to_account_id': to,
+            'category_id': cat,
+            'title': title,
+            'note': note,
+            'date': date.toIso8601String(),
+            'deleted_at': deleted?.toIso8601String(),
+          });
+        }
+
+        DateTime at(DateTime d, int h, int m) =>
+            DateTime(d.year, d.month, d.day, h, m);
+
+        // ----- Everyday spending: (category, chance per day, pesos, ...) -----
+        final daily = [
+          (cat: 'Food', chance: 0.95, min: 80, max: 450,
+            titles: ['Lunch', 'Dinner', 'Breakfast', 'Jollibee', 'Mang Inasal', 'Milk tea', 'Coffee', 'Street food'],
+            accts: ['Cash', 'GCash', 'Maya', 'GoTyme']),
+          (cat: 'Groceries', chance: 0.18, min: 600, max: 3500,
+            titles: ['Supermarket', 'Palengke', 'Grocery run'],
+            accts: ['Cash', 'GCash', 'BDO Credit Card']),
+          (cat: 'Transportation', chance: 0.70, min: 30, max: 350,
+            titles: ['Jeepney', 'Grab ride', 'Tricycle', 'Gas', 'Parking', 'MRT'],
+            accts: ['Cash', 'GCash', 'Maya']),
+          (cat: 'Shopping', chance: 0.12, min: 300, max: 4500,
+            titles: ['Clothes', 'Shoes', 'Shopee order', 'Lazada order', 'Gadget accessory'],
+            accts: ['GCash', 'BDO Credit Card']),
+          (cat: 'Entertainment', chance: 0.10, min: 200, max: 1500,
+            titles: ['Movie', 'Concert ticket', 'Video game', 'Bowling'],
+            accts: ['Cash', 'Maya', 'BDO Credit Card']),
+          (cat: 'Health', chance: 0.04, min: 300, max: 3500,
+            titles: ['Pharmacy', 'Dental', 'Checkup', 'Vitamins'],
+            accts: ['Cash', 'GCash']),
+          (cat: 'Education', chance: 0.015, min: 1000, max: 6000,
+            titles: ['Online course', 'Books', 'Workshop'],
+            accts: ['GCash', 'BDO Credit Card']),
+          (cat: 'Pets', chance: 0.08, min: 200, max: 1800,
+            titles: ['Pet food', 'Vet', 'Grooming'],
+            accts: ['Cash', 'GCash']),
+          (cat: 'Travel', chance: 0.015, min: 2000, max: 12000,
+            titles: ['Plane ticket', 'Hotel', 'Beach trip'],
+            accts: ['BDO Credit Card', 'BDO Savings']),
+          (cat: 'Sports', chance: 0.05, min: 150, max: 1200,
+            titles: ['Badminton court', 'Running shoes', 'Sports gear'],
+            accts: ['Cash', 'Maya']),
+          (cat: 'Gift', chance: 0.03, min: 300, max: 3000,
+            titles: ['Birthday gift', 'Christmas gift', 'Wedding gift'],
+            accts: ['Cash', 'GCash']),
+          (cat: 'Miscellaneous', chance: 0.06, min: 100, max: 1500,
+            titles: ['Haircut', 'Laundry', 'Printing', 'Repair'],
+            accts: ['Cash', 'Maya']),
+        ];
+
+        // ----- Day by day -----
+        for (var d = start;
+            !d.isAfter(today);
+            d = DateTime(d.year, d.month, d.day + 1)) {
+          final weekend = d.weekday >= 6;
+          final season = d.month == 12 ? 1.6 : (d.month == 1 ? 0.8 : 1.0);
+          // Prices creep up about 12% over the whole period.
+          final inflation =
+              1 + 0.12 * (d.difference(start).inDays / (monthsBack * 30));
+
+          for (final s in daily) {
+            var chance = s.chance * season;
+            if (s.cat == 'Transportation' && weekend) chance *= 0.4;
+            if (weekend &&
+                (s.cat == 'Entertainment' ||
+                    s.cat == 'Shopping' ||
+                    s.cat == 'Travel')) {
+              chance *= 2;
+            }
+            if (rng.nextDouble() >= chance) continue;
+            add(
+              'expense',
+              (r(s.min, s.max) * inflation).roundToDouble(),
+              acc[s.accts[rng.nextInt(s.accts.length)]]!,
+              cat: ex[s.cat],
+              title: s.titles[rng.nextInt(s.titles.length)],
+              note: rng.nextInt(6) == 0 ? 'Test note' : null,
+              date: at(d, 7 + rng.nextInt(15), rng.nextInt(60)),
+            );
+          }
+
+          // Store sales (better on weekends) and Monday restocking.
+          if (rng.nextDouble() < 0.7) {
+            add(
+              'income',
+              (r(600, 3500) * (weekend ? 1.5 : 1)).roundToDouble(),
+              acc['Sari-sari Store']!,
+              cat: inc['Business'],
+              title: 'Store sales',
+              date: at(d, 20, rng.nextInt(60)),
+            );
+          }
+          if (d.weekday == DateTime.monday) {
+            add('expense', r(4000, 9000), acc['Sari-sari Store']!,
+                cat: ex['Miscellaneous'],
+                title: 'Store restock',
+                date: at(d, 8, 30));
+          }
+
+          // Freelance, gifts, refunds.
+          if (rng.nextDouble() < 0.08) {
+            add('income', r(3000, 15000),
+                acc[rng.nextBool() ? 'GCash' : 'BPI Payroll']!,
+                cat: inc['Freelance'],
+                title: 'Freelance project',
+                date: at(d, 14, rng.nextInt(60)));
+          }
+          if (rng.nextDouble() < 0.01) {
+            add('income', r(500, 3000), acc['Maya']!,
+                cat: inc['Gift'], title: 'Gift received', date: at(d, 12, 0));
+          }
+          if (rng.nextDouble() < 0.005) {
+            add('income', r(300, 2500), acc['GCash']!,
+                cat: inc['Refund'], title: 'Order refund', date: at(d, 11, 0));
+          }
+
+          // Weekly transfers.
+          if (d.weekday == DateTime.sunday) {
+            add('transfer', r(1000, 2000), acc['BPI Payroll']!,
+                to: acc['GCash'],
+                cat: transferCat,
+                title: 'GCash cash in',
+                date: at(d, 10, 0));
+          }
+          if (d.weekday == DateTime.friday && rng.nextBool()) {
+            add('transfer', 2000, acc['BPI Payroll']!,
+                to: acc['Cash'],
+                cat: transferCat,
+                title: 'ATM withdrawal',
+                date: at(d, 18, 0));
+          }
+        }
+
+        // ----- Month by month -----
+        for (var m = 0; m <= monthsBack; m++) {
+          final first = DateTime(start.year, start.month + m, 1);
+          final last = DateTime(first.year, first.month + 1, 0).day;
+          DateTime day(int n, [int h = 9]) => DateTime(
+                first.year,
+                first.month,
+                math.min(n, last),
+                h,
+                rng.nextInt(60),
+              );
+          final payroll = acc['BPI Payroll']!;
+          final card = acc['BDO Credit Card']!;
+          final salary = m < 9 ? 25000.0 : 28000.0; // a raise halfway
+
+          // Income
+          add('income', salary, payroll,
+              cat: inc['Salary'], title: 'Salary', note: 'Payslip', date: day(15, 17));
+          add('income', salary, payroll,
+              cat: inc['Salary'], title: 'Salary', note: 'Payslip', date: day(30, 17));
+          if (first.month == 12) {
+            add('income', salary * 2, payroll,
+                cat: inc['Bonus'], title: '13th month pay', date: day(15, 12));
+          }
+          if (first.month == 6) {
+            add('income', 10000, payroll,
+                cat: inc['Bonus'], title: 'Mid-year bonus', date: day(20, 12));
+          }
+          add('income', r(80, 250), acc['BDO Savings']!,
+              cat: inc['Interest'], title: 'Savings interest', date: day(28));
+          if (first.month % 3 == 0) {
+            add('income', r(1500, 4500), acc['Stocks']!,
+                cat: inc['Dividends'], title: 'Quarterly dividend', date: day(10));
+          }
+
+          // Fixed bills
+          final summer = first.month >= 3 && first.month <= 5;
+          add('expense', 8000, payroll,
+              cat: ex['Rent'], title: 'Condo association dues', date: day(5));
+          add('expense', r(2400, 4800) + (summer ? 1500 : 0), payroll,
+              cat: ex['Bills'], title: 'Electric bill', date: day(10));
+          add('expense', r(300, 700), acc['GCash']!,
+              cat: ex['Bills'], title: 'Water bill', date: day(12));
+          add('expense', 1699, payroll,
+              cat: ex['Bills'], title: 'Internet', date: day(8));
+          add('expense', 599, acc['GCash']!,
+              cat: ex['Bills'], title: 'Mobile plan', date: day(20));
+          add('expense', 549, card,
+              cat: ex['Subscriptions'], title: 'Netflix', date: day(3, 6));
+          add('expense', 149, card,
+              cat: ex['Subscriptions'], title: 'Spotify', date: day(3, 6));
+          add('expense', 179, card,
+              cat: ex['Subscriptions'], title: 'Cloud storage', date: day(18, 6));
+          add('expense', 1200, payroll,
+              cat: ex['Sports'], title: 'Gym membership', date: day(1, 7));
+          if (first.month % 3 == 1) {
+            add('expense', 4500, acc['BDO Savings']!,
+                cat: ex['Health'], title: 'Insurance premium', date: day(14));
+          }
+
+          // Savings, investing and debt payments
+          add('transfer', 5000, payroll,
+              to: acc['BDO Savings'], cat: transferCat,
+              title: 'Monthly savings', note: 'Auto-save', date: day(16));
+          add('transfer', 3000, payroll,
+              to: acc['Emergency Fund'], cat: transferCat,
+              title: 'Emergency fund', date: day(16));
+          add('transfer', 2000, payroll,
+              to: acc['GoTyme'], cat: transferCat,
+              title: 'GoTyme goal', date: day(17));
+          add('transfer', 2500, payroll,
+              to: acc['Stocks'], cat: transferCat,
+              title: 'Buy stocks', date: day(20));
+          add('transfer', 12000, payroll,
+              to: acc['Car Loan'], cat: transferCat,
+              title: 'Car loan payment', date: day(22));
+          add('transfer', 2000, payroll,
+              to: acc['Loan from Friend'], cat: transferCat,
+              title: 'Pay back friend', date: day(28));
+          add('transfer', r(6000, 14000), acc['BDO Savings']!,
+              to: card, cat: transferCat,
+              title: 'Credit card payment', date: day(25));
+        }
+
+        // ----- Trash: a few deleted rows so the Trash screen has content -----
+        final yesterday = today.subtract(const Duration(days: 1));
+        add('expense', 999, acc['Cash']!,
+            cat: ex['Entertainment'],
+            title: 'Wrong entry - movie',
+            date: at(today.subtract(const Duration(days: 8)), 19, 0),
+            deleted: at(today.subtract(const Duration(days: 7)), 8, 0));
+        add('income', 5000, acc['Maya']!,
+            cat: inc['Gift'],
+            title: 'Duplicate gift entry',
+            date: at(today.subtract(const Duration(days: 3)), 11, 0),
+            deleted: at(today.subtract(const Duration(days: 2)), 9, 30));
+        add('expense', 450, acc['GCash']!,
+            cat: ex['Food'],
+            title: 'Cancelled order',
+            date: at(yesterday, 12, 0),
+            deleted: at(yesterday, 12, 30));
+        if (await find('accounts', 'name = ?', ['Old Wallet']) == null) {
+          await txn.insert('accounts', {
+            'name': 'Old Wallet',
+            'type_id': await need('account_types', 'Cash'),
+            'category_id': await need('account_categories', 'Personal'),
+            'initial_balance': 0,
+            'deleted_at': at(yesterday, 9, 0).toIso8601String(),
+          });
+        }
+
+        // ----- Reminders: overdue, today, upcoming, every repeat type -----
+        void rem(String type, String title, double pesos, int? cat,
+            int? account, int inDays, int hour, String repeat,
+            [String? note]) {
+          batch.insert('reminders', {
+            'type': type,
+            'title': title,
+            'amount': _toCentavos(pesos),
+            'category_id': cat,
+            'account_id': account,
+            'due_date':
+                DateTime(today.year, today.month, today.day + inDays, hour)
+                    .toIso8601String(),
+            'repeat_rule': repeat,
+            'note': note,
+          });
+        }
+
+        rem('expense', 'Electric bill', 3450, ex['Bills'], acc['BPI Payroll'], -3, 9, 'monthly', 'Overdue');
+        rem('expense', 'Water bill', 850, ex['Bills'], acc['GCash'], -1, 10, 'monthly');
+        rem('expense', 'Internet', 1699, ex['Bills'], acc['BPI Payroll'], 0, 18, 'monthly', 'Due today');
+        rem('income', 'Salary', 28000, inc['Salary'], acc['BPI Payroll'], 4, 17, 'monthly');
+        rem('expense', 'Gym membership', 1200, ex['Sports'], null, 6, 7, 'monthly');
+        rem('expense', 'Groceries', 2500, ex['Groceries'], acc['Cash'], 2, 8, 'weekly', 'Weekly market run');
+        rem('expense', 'Credit card payment', 10000, ex['Debt'], acc['BDO Savings'], 10, 12, 'monthly');
+        rem('expense', 'Commute load', 150, ex['Transportation'], null, 1, 6, 'daily');
+        rem('expense', 'Annual insurance', 18500, ex['Health'], acc['BDO Savings'], 45, 9, 'yearly');
+        rem('income', 'Freelance payment', 8000, inc['Freelance'], acc['GCash'], 15, 14, 'none', 'One-time');
+        rem('expense', 'Car loan', 12000, ex['Debt'], acc['BPI Payroll'], 12, 9, 'monthly');
+        rem('expense', 'Pet vaccine', 1800, ex['Pets'], acc['Cash'], 20, 10, 'yearly');
+
+        await batch.commit(noResult: true);
+      });
+
+      notifyChanged();
+      return added;
+    });
+  }
+
   // ---------- Export / Import ----------
 
   /// Columns saved to / read from a backup file, in the order the tables

@@ -135,6 +135,22 @@ class _DatabaseScreenState extends State<DatabaseScreen> {
     });
   }
 
+    Future<void> _addTestData() async {
+    final ok = await _confirm(
+      title: 'Add test data',
+      message: 'Adds about 18 months of fake accounts, transactions and '
+          'reminders so you can preview the analytics. Your existing data '
+          'stays. Pressing it again adds more.',
+      confirmLabel: 'Add',
+    );
+    if (!ok) return;
+
+    await _run(() async {
+      final count = await _db.addTestData();
+      _say('Added $count test transactions.');
+    });
+  }
+
   Future<void> _reset() async {
     DatabaseStats stats;
     try {
@@ -293,6 +309,18 @@ children: [
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute(builder: (_) => const TrashScreen()),
                       ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppConstants.spaceSm),
+                const _SectionHeader('Developer'),
+                _SettingGroup(
+                  children: [
+                    ListTile(
+                      leading: const Icon(Icons.science_outlined),
+                      title: const Text('Add test data'),
+                      subtitle: const Text('Fake data to preview analytics'),
+                      onTap: _addTestData,
                     ),
                   ],
                 ),
