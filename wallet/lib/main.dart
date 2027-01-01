@@ -20,6 +20,7 @@ import 'database/helper.dart';
 import 'features/finance.dart';
 import 'services/authentication.dart';
 import 'services/notification.dart';
+import 'services/widget.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -94,7 +95,7 @@ class WalletApp extends StatelessWidget {
               ),
             );
           },
-          home: const HomeShell(),
+          home: const HomeWidgetLink(child: HomeShell()),
         );
       },
     );
