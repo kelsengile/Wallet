@@ -8,15 +8,17 @@ import '../themes.dart';
 // Info widgets (also used by the Feedback screen)
 // ------------------------------------------------------------------
 
-/// Big round icon + title + subtitle at the top of an info screen.
+/// Big round icon (or picture) + title + subtitle at the top of an info screen.
 class InfoHero extends StatelessWidget {
   final IconData icon;
+  final String? image; // asset path, shown instead of the icon
   final String title;
   final String? subtitle;
   const InfoHero({
     super.key,
     required this.icon,
     required this.title,
+    this.image,
     this.subtitle,
   });
 
@@ -24,6 +26,7 @@ class InfoHero extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final accent = AppTheme.accentOf(context);
+    final fallback = Icon(icon, size: 40, color: accent.foreground);
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppConstants.spaceLg,
@@ -36,11 +39,20 @@ class InfoHero extends StatelessWidget {
           Container(
             width: 84,
             height: 84,
+            alignment: Alignment.center,
             decoration: BoxDecoration(
               color: accent.background,
               shape: BoxShape.circle,
             ),
-            child: Icon(icon, size: 40, color: accent.foreground),
+            child: image == null
+                ? fallback
+                : Image.asset(
+                    image!,
+                    width: 56,
+                    height: 56,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, _, _) => fallback,
+                  ),
           ),
           const SizedBox(height: AppConstants.spaceMd),
           Text(
@@ -245,6 +257,7 @@ class AboutScreen extends StatelessWidget {
         children: [
           InfoHero(
             icon: Icons.account_balance_wallet_outlined,
+            image: AppConstants.logoAsset,
             title: AppConstants.appName,
             subtitle: '${'Version'.tr} ${AppConstants.appVersion}',
           ),
