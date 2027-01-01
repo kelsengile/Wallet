@@ -7,7 +7,7 @@ import '../core/screens/settings.dart';
 import '../core/themes.dart';
 import '../features/finance.dart';
 
-/// Keeps the Android home screen widget in the app's colors and opens the
+/// Keeps the home screen widget in the app's colors and opens the
 /// add pop-up that was tapped on it.
 class HomeWidgetLink extends StatefulWidget {
   final Widget child;
@@ -19,11 +19,12 @@ class HomeWidgetLink extends StatefulWidget {
 
 class _HomeWidgetLinkState extends State<HomeWidgetLink> {
   static const _channel = MethodChannel('wallet/widget');
+  static final bool _supported = Platform.isAndroid || Platform.isIOS;
 
   @override
   void initState() {
     super.initState();
-    if (!Platform.isAndroid) return;
+    if (!_supported) return;
     AppSettings.instance.addListener(_queueColors);
     _channel.setMethodCallHandler((call) async {
       if (call.method == 'open') await _openPending();
@@ -40,7 +41,7 @@ class _HomeWidgetLinkState extends State<HomeWidgetLink> {
 
   @override
   void dispose() {
-    if (Platform.isAndroid) {
+    if (_supported) {
       AppSettings.instance.removeListener(_queueColors);
       _channel.setMethodCallHandler(null);
     }
@@ -48,7 +49,7 @@ class _HomeWidgetLinkState extends State<HomeWidgetLink> {
   }
 
   void _queueColors() {
-    if (!Platform.isAndroid) return;
+    if (!_supported) return;
     WidgetsBinding.instance.addPostFrameCallback((_) => _pushColors());
   }
 
