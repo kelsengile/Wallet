@@ -1,4 +1,4 @@
-package com.example.wallet // <- KEEP your existing package line
+package com.example.Wallet
 
 import android.content.Context
 import android.content.Intent
