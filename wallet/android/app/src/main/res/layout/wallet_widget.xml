@@ -1,0 +1,21 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent">
+  <ImageView android:id="@+id/widget_bg" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/w_bg" android:importantForAccessibility="no"/>
+  <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:padding="6dp">
+    <FrameLayout android:id="@+id/btn_income" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:padding="2dp" android:contentDescription="Add income">
+      <ImageView android:id="@+id/bg_income" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/w_squircle"/>
+      <ImageView android:id="@+id/icon_income" android:layout_width="20dp" android:layout_height="20dp" android:layout_gravity="center" android:src="@drawable/w_income"/>
+    </FrameLayout>
+    <FrameLayout android:id="@+id/btn_expense" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:padding="2dp" android:contentDescription="Add expense">
+      <ImageView android:id="@+id/bg_expense" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/w_squircle"/>
+      <ImageView android:id="@+id/icon_expense" android:layout_width="20dp" android:layout_height="20dp" android:layout_gravity="center" android:src="@drawable/w_expense"/>
+    </FrameLayout>
+    <FrameLayout android:id="@+id/btn_transfer" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:padding="2dp" android:contentDescription="Add transfer">
+      <ImageView android:id="@+id/bg_transfer" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/w_squircle"/>
+      <ImageView android:id="@+id/icon_transfer" android:layout_width="20dp" android:layout_height="20dp" android:layout_gravity="center" android:src="@drawable/w_transfer"/>
+    </FrameLayout>
+    <FrameLayout android:id="@+id/btn_reminder" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:padding="2dp" android:contentDescription="Add reminder">
+      <ImageView android:id="@+id/bg_reminder" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/w_squircle"/>
+      <ImageView android:id="@+id/icon_reminder" android:layout_width="20dp" android:layout_height="20dp" android:layout_gravity="center" android:src="@drawable/w_reminder"/>
+    </FrameLayout>
+  </LinearLayout>
+</FrameLayout>
