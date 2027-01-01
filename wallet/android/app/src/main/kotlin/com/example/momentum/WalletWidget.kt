@@ -1,4 +1,4 @@
-package com.example.wallet // <- use the same package as your MainActivity
+package com.example.Wallet
 
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager

@@ -652,7 +652,7 @@ packages:
       sha256: "1cb8564af8d43b464294411db9217f5ec04891c6f22ee2c32d73ae05e88a6bd2"
       url: "https://pub.dev"
     source: hosted
-    version: "1.1.1"
+    version: "1.2.0"
   shared_preferences:
     dependency: "direct main"
     description:
