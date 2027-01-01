@@ -3,4 +3,5 @@
   android:targetCellWidth="2" android:targetCellHeight="1"
   android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen"
   android:updatePeriodMillis="0"
-  android:initialLayout="@layout/wallet_widget" android:previewLayout="@layout/wallet_widget"/>
+  android:initialLayout="@layout/wallet_widget"
+  android:previewImage="@drawable/w_preview"/>
